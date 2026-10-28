@@ -104,10 +104,10 @@ By design: the attack bonus, wolf summoning, dash and regeneration all check `wo
 Check three things:
 
 1. **Is the weapon banned for your race?** `damagerEvent` sets the damage to zero and prints “xxx cannot use this weapon!”. Defaults:
-   - ghoul 37 items, witch hunter 35, enderborn 15;
+   - ghoul 44 items, witch hunter 42, enderborn 18;
    - werewolf only **at night**;
    - vampire/priest/demon default to `[none]`, i.e. no restriction.
-2. **Is the target immune?** A ghoul takes 0 from a diamond or netherite sword.
+2. **Is the target immune?** A ghoul takes 0 from any diamond- or netherite-tier tool or weapon — the sword, but also the axe, pickaxe, shovel, hoe and spear.
 3. **Is this a non-PvP area?** When WorldGuard’s `PVP` flag is deny, some spells and special arrows are refused.
 
 ### Why won’t special arrows work?
@@ -115,7 +115,30 @@ Check three things:
 - No arrows in the inventory: since 1.5.0 this prints `You have no arrows to shoot.`.
 - Outside a PvP area: prints `You cannot use special arrows in non-PvP areas.`.
 - Not enough power: prints a message and switches back to normal arrows.
-- Power arrow still cooling down: the shot is swallowed and prints `You are still recovering from Power Shot.`.
+- Power arrow still cooling down: prints `You are still recovering from Power Shot (Ns). Switch arrow type to shoot something else.` — note the second sentence. Since 1.5.1 **only the power arrow** is blocked by that cooldown; fire, triple, grapple and normal fire normally. Before that, one power shot locked all five.
+
+### Why did my grapple arrow cost 500 power and move me nowhere?
+
+That was the bug 1.5.1 fixed. The pull used to set the player’s velocity, and a player’s position is the client’s to report, so the server’s speed was overwritten before it could mean anything. It also ran its whole chain inside one tick, so when it did move anybody it arrived as a teleport.
+
+Now it is a teleport of one block per tick, stopping 3 blocks short, with fall distance held at zero until you land. And it will not keep power for a ride it did not give — this is refunded:
+
+| Why nothing happened | What you see |
+|---|---|
+| The arrow never left the block it was fired into | `Nothing to pull you to (the arrow never left the block it was fired into) - 500 power returned.` |
+| What it caught is under 3 blocks away | `Nothing to pull you to (it caught something only 2 blocks away) - 500 power returned.` |
+| The pull ran out of time | `…(it ran out of time)…` |
+| The move was refused by a region plugin or the world border | `…(the move was refused)…` |
+| Player and target in different worlds | `…(what it caught is in another world)…` |
+| A later shot took the pull over | `…(a later shot took over the pull)…` |
+
+If you hold `supernatural.admin.infinitepower`, nothing was charged, so nothing is returned — the refund is the amount actually taken, not the setting.
+
+### Why does an ability refuse when my power is exactly its cost?
+
+It should not, since 1.5.1. Every affordability check now goes through `SuperNManager.canPay`, which asks `power >= cost`; before that, each ability asked `power > cost`, so a bar of exactly 5,000 could not pay a 5,000-power ability — the one number it could not buy was its own. `PowerCostTest` pins the boundary now: 5,000 pays 5,000, 4,999.99 does not.
+
+If you still see something refused at an exact amount, check what is being compared. The only strict comparisons left are **reward gates, not costs**: a kill pays out only when the *victim* held **more than** N power — 500 for a vampire, 1,000 for a ghoul, 2,000 for a witch hunter, 100 for a werewolf or demon. A victim sitting exactly on the threshold pays nothing, which is a payout rule and not a price.
 
 ### Why does Banish do nothing?
 
@@ -197,6 +220,27 @@ Power for <name> was <x> in the save file, which is not a power between 0.0 and 
 No. `none` is not a valid material and resolves to `null`; the list contains `null`, so `contains(item.getType())` is always false — **there is effectively no restriction**.
 
 Vampire, priest and demon all default to `[none]`. Only ghoul, witch hunter, enderborn (and the werewolf at night) have real weapon-ban lists.
+
+### Why did adding one diamond sword ban every netherite axe too?
+
+Because a weapon list is read as **materials**, not as items (since 1.5.1). The reader splits a material name into a tier (before the first underscore) and a kind (after the last one), then expands:
+
+- any tiered entry → **that tier in all six kinds** (sword, axe, pickaxe, shovel, hoe, spear);
+- `DIAMOND` ↔ `NETHERITE` are paired, in both directions.
+
+So `DIAMOND_SWORD` means twelve items: six kinds of diamond and six of netherite. `DIAMOND` means the same twelve. Entries with no tier, such as `BOW` and `STICK`, stay single. Armour lists work the other way round — they only pair the tier and never invent a kind, because an allow-list that invents a kind hands out a slot nobody granted.
+
+Nothing in the file changes when this happens: widening is done in memory on load, so an old `config.yml` is quietly corrected rather than migrated.
+
+### My `Ghoul.Truce.Creatures` changed itself after upgrading to 1.5.1?
+
+Once, on purpose. The default grew from 6 creatures to 19, and a default is only written when `config.yml` is created — so an existing server would never see it. On startup the plugin checks whether your list still holds **exactly** the old six (`ZOMBIE`, `ZOMBIE_VILLAGER`, `DROWNED`, `HUSK`, `ZOMBIFIED_PIGLIN`, `GIANT`); if it does, it writes the nineteen and logs:
+
+```text
+Ghoul.Truce.Creatures was still the old six-mob default; it now names 19 grave mobs. Edit config.yml to taste.
+```
+
+If you had edited the list, it is left alone and the log says `Ghoul.Truce.Creatures is a list of its own (N entries) - leaving it as it is.` The upgrade cannot run twice, because the widened list no longer equals the old one.
 
 ### An ability stopped working after I changed a material name?
 
@@ -379,3 +423,6 @@ These are behaviours the current version either keeps on purpose or has not cove
 8. **The church altar is lethal to non-priest supernaturals.** That is the implementation; the church is not a safe zone.
 9. **`Supernatural.SpreadChance` does not cover the enderborn.** It uses `EnderBorn.Convert.Chance`.
 10. **`/sn killlist` is not class-locked.** A non-hunter only gets a warning; the list is printed anyway.
+11. **A weapon ban cannot be narrowed to one item.** Since 1.5.1 a tiered name means its whole tier and its paired tier, in every kind — twelve items. Banning exactly one sword would need a code change.
+12. **A new tier is not covered automatically.** A new *kind* is (the lists are generated from `MaterialTiers` and a tier the game extends is picked up), but a new *tier* — the next material above netherite — only enters the defaults when somebody names it.
+13. **The angel’s armour and animal rules are hard-coded.** `GOLDEN`/`DIAMOND`/`NETHERITE` and “no paired weapon on animals” live in `AngelManager`, not in `config.yml`.

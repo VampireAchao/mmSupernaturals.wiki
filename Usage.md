@@ -201,6 +201,8 @@ You are now a witchhunter!
 
 - Left-click the air with a bow to cycle the arrow type: `Changed to arrow type: fire`
 - Draw and shoot; special arrows need a **PvP area** and the listed power.
+- The power arrow’s 15-second recovery is **only the power arrow’s**. If you are refused, the message says how many seconds are left and suggests switching type — fire, triple, grapple and normal still shoot.
+- **Grapple** pulls you one block per tick toward the hit point and stops 3 blocks short. If it cannot move you (the arrow was fired into a wall, the target was under 3 blocks away, a region plugin refused the move, you were parted by a world change), the 500 power comes back and the message says why.
 - Kill a bounty target with more than 2,000 power → +2,000 base +8,000 bounty = **+10,000**.
 
 **7. Leave**
@@ -301,6 +303,8 @@ The first run downloads Paper to `target/it/server/paper.jar` and starts an offl
 Connect to `localhost:25565` with any name.
 
 You spawn in a test hall: eight boards on the wall, one per race.
+
+The stand-ins wear skins this project draws itself (two flat colours and a trim stripe per race), served from a loopback port. To give them different faces, copy `harness-skins.properties.example` to `harness-skins.properties` and fill in textures you made and host; the file is git-ignored and optional.
 
 **3. Interact**
 

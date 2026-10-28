@@ -8,7 +8,7 @@ Eight supernatural races — Vampire, Ghoul, Werewolf, Demon, Priest, WitchHunte
 
 | Item | Value |
 |---|---|
-| Current version | **1.5.0** |
+| Current version | **1.5.1** |
 | Server | Paper **26.3** (`api-version: 26.3`) |
 | Java | **25** |
 | Build | Maven (`mvn package`) |
@@ -37,7 +37,7 @@ Vanilla PvP is symmetrical: two players with the same sword deal the same damage
 - **Nine identities**: Human (the starting point) plus Vampire, Ghoul, Werewolf, Demon, Priest, WitchHunter, Angel and EnderBorn.
 - **Power-driven**: kills, food, lava, water, and the passage of time all feed or drain different races in different ways.
 - **Altars and rituals**: gold for the bite, lapis for the cure, diamond for ordination; materials and surrounding-block counts are configurable.
-- **Truces**: vampires are at peace with 41 hostile mobs by default, ghouls with 6 undead types; attacking one breaks the truce for 120 seconds.
+- **Truces**: vampires are at peace with 41 hostile mobs by default, ghouls with 19 grave mobs (both the zombie and the skeleton family, the phantom, the creeper and the enderman); attacking one breaks the truce for 120 seconds.
 - **Bounties**: witch hunters start with five random targets; completing one immediately draws another.
 - **Guardian Angel**: a priest can turn one lethal hit into a full-health survival.
 - **Multiple churches**: a server can register any number of churches; a priest altar only answers within 10 blocks of one.
@@ -47,7 +47,7 @@ Vanilla PvP is symmetrical: two players with the same sword deal the same damage
 
 ## Quick start (30 seconds)
 
-1. Download `mmSupernaturals-1.5.0.jar` from [Releases](https://github.com/VampireAchao/mmSupernaturals/releases) and drop it into your server’s `plugins/` directory.
+1. Download `mmSupernaturals-1.5.1.jar` from [Releases](https://github.com/VampireAchao/mmSupernaturals/releases) and drop it into your server’s `plugins/` directory.
 2. Start Paper 26.3 on Java 25. The plugin writes its own `config.yml`; no command is needed to begin playing.
 3. In game, run `/sn classes` to see the races and `/sn power` to see your own race and power.
 4. As an admin, add two locations: stand at the church and run `/sn setChurch`; stand at the banish destination and run `/sn setBanish`.
@@ -79,6 +79,20 @@ Full instructions: **[Installation](Installation)**.
 
 ---
 
+## Releases
+
+The repository keeps a [CHANGELOG.md](https://github.com/VampireAchao/mmSupernaturals/blob/master/CHANGELOG.md) in Keep-a-Changelog form. The versions you are likely to meet:
+
+| Version | Character |
+|---|---|
+| **1.5.1** | Fix-only. No configuration key changed (172 in both versions), `plugin.yml` unchanged, `data.yml` read and written the same way. Material rules are decided by tier instead of by item lists, an ability that costs exactly what you hold is now payable, the witch hunter’s grapple actually moves the player, and the ghoul’s truce grows from 6 creatures to 19. |
+| 1.5.0 | `EnderBorn.Convert.Chance` becomes a setting; saved power is clamped on load; a banish with no banish point costs nothing. |
+| 1.4.1 | First published build, with the test harness. Fixed the clock advancing once per player instead of once per tick. |
+
+A release is a tag that matches the version in `pom.xml`. The GitHub Actions workflow refuses a tag that disagrees with `pom.xml`, runs the unit tests, and publishes the jar with notes generated from the commits.
+
+---
+
 ## Contributing
 
 Issues and pull requests are welcome. Before submitting, run:
@@ -88,7 +102,7 @@ mvn test          # unit tests
 mvn verify -Pit   # scenario tests (boots a real Paper server; slow)
 ```
 
-A release is a tag that matches the version in `pom.xml` (for example `v1.5.1`). GitHub builds the jar and generates release notes from the commits.
+A release is a tag that matches the version in `pom.xml` (for example `v1.5.1`); see [Releases](#releases) above for how that is enforced.
 
 ## Trademarks and non-affiliation
 

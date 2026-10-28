@@ -2,7 +2,7 @@
 
 Every tunable setting lives in `plugins/mmSupernaturals/config.yml`. This page lists keys, defaults and actual meaning, grouped by module.
 
-> Defaults come from the file written on the first 1.5.0 start. **The plugin writes defaults only when `config.yml` does not exist**; an existing file is never extended or migrated.
+> Defaults come from the file written on the first 1.5.1 start, and the key set is **172 keys — identical to 1.5.0**. **The plugin writes defaults only when `config.yml` does not exist**; an existing file is never extended or migrated, with one deliberate exception: the 1.5.1 ghoul-truce upgrade ([§5](#5-ghoul)).
 
 ---
 
@@ -15,8 +15,10 @@ Every tunable setting lives in `plugins/mmSupernaturals/config.yml`. This page l
 | `/sn reload config` | Re-runs `loadValues`; does not write missing default keys; restart to verify changes |
 | `/sn reload data` | Re-reads `data.yml` and replaces the in-memory player list |
 | `/sn save` | Writes `data.yml` + `config.yml` |
+| Truce lists | Rebuilt (assigned, not appended) on every load, so a reload cannot double them |
+| Material lists | Read from the file, then **completed by tier** in memory — the file is not rewritten |
 
-Material settings are validated at startup: if a key whose name contains `material` names an item that does not exist in this version, the console prints a `WARNING` explaining that the ability using it cannot work.
+Material settings are validated at startup: if a key whose name contains `material` names an item that does not exist in this version, the console prints a `WARNING` explaining that the ability using it cannot work. Material names inside the weapon/armour lists are resolved with `Material.matchMaterial` and silently skipped if unknown; entity names inside truce lists get an explicit `WARNING`.
 
 ---
 
@@ -38,9 +40,26 @@ Material settings are validated at startup: if a key whose name contains `materi
 
 | Key | Default contents |
 |---|---|
-| `Material.Wooden` | `STICK`, wooden axe/hoe/pickaxe/shovel/sword, `BOW` (vampire wooden weakness) |
+| `Material.Wooden` | `STICK`, `BOW`, and the wooden tier’s axe, hoe, pickaxe, shovel and sword (plus its spear, where the version has one) — the vampire’s wooden weakness |
 | `Material.Food` | 41 edible items (apple, bread, cooked fish, golden apple, cake, steak, carrot, honey bottle, …) |
 | `BurnableBlocks` | `GRASS_BLOCK`, `OAK_LEAVES`, `AIR`, `WHEAT_SEEDS`, `OAK_LOG`, `BOOKSHELF` (blocks a fire arrow can ignite) |
+
+### How weapon and armour lists are read
+
+Since 1.5.1 a list entry is a **tier**, not an item. The tier is the name before the first underscore, the kind is the name after the last one, and `DIAMOND`/`NETHERITE` are paired in both directions.
+
+| List | Read as | Effect |
+|---|---|---|
+| `*.Weapon.Restrictions` | **widened** | Naming any weapon adds its whole tier in all six kinds (sword, axe, pickaxe, shovel, hoe, spear), plus the paired tier |
+| `*.Armor` | **tier-paired only** | A listed diamond piece also allows its netherite counterpart; no other kind is invented, because an allow-list that invents a kind hands out a slot nobody granted |
+| `Ghoul.Immunity` | **tiers** | The list becomes a set of tier names; a hit is judged by tier + “is this a tool or weapon at all” |
+
+Two consequences worth knowing before you edit anything:
+
+1. **You cannot ban a single tiered item any more.** `DIAMOND_SWORD` in a restriction list means the diamond tier and the netherite tier, in all six kinds — twelve items. Things with no tier, such as `BOW` and `STICK`, stay single entries.
+2. **The file is not rewritten for this.** Widening happens in memory on load, so an old `config.yml` that names one diamond sword silently gains the eleven others the first time 1.5.1 loads it. Nothing to migrate, nothing to re-save.
+
+The counts in the tables below are what this build writes by default, computed from the game: **42 weapons/tools** (seven tiers × six kinds) and **28 armour pieces** (seven tiers × four kinds).
 
 ---
 
@@ -98,7 +117,7 @@ Material settings are validated at startup: if a key whose name contains `materi
 | `Vampire.Altar.Cure.Recipe.Quantities` | `1, 1, 20, 20` | Positional match |
 | `Vampire.Truce.Creatures` | 41 hostile mobs | Truce list |
 | `Vampire.Weapon.Restrictions` | `[none]` | Banned weapons; `none` resolves to null, i.e. no restriction |
-| `Vampire.Armor` | nearly every armor piece | Allowed armor |
+| `Vampire.Armor` | `AIR`, 28 tier pieces, `TURTLE_HELMET` (30 entries) | Allowed armor |
 
 > **Recipes are positional.** When `Materials` and `Quantities` differ in length, the reader throws once per out-of-range index and logs it. Add a material and its quantity together.
 
@@ -177,12 +196,23 @@ Material settings are validated at startup: if a key whose name contains `materi
 | `Ghoul.RightClickSummon` | `false` | `true` switches summoning to right-click |
 | `Ghoul.UnholyBond.Material` | `BONE` | Bond trigger |
 | `Ghoul.Power.UnholyBond` | `50` | Cost per damage transfer |
-| `Ghoul.Weapon.Restrictions` | 37 items | Banned weapons |
-| `Ghoul.Truce.Creatures` | 6 undead types | Truce list |
-| `Ghoul.Immunity` | `NETHERITE_SWORD, DIAMOND_SWORD` | Weapons the ghoul is **immune** to as a victim |
-| `Ghoul.Armor` | nearly every armor piece | Allowed armor |
+| `Ghoul.Weapon.Restrictions` | 44 items (`BOW`, `STICK` + 42 tier weapons) | Banned weapons |
+| `Ghoul.Truce.Creatures` | 19 grave mobs | Truce list |
+| `Ghoul.Immunity` | 12 names — the diamond and netherite tiers in all six kinds | Weapons the ghoul is **immune** to as a victim; read as tier names |
+| `Ghoul.Armor` | `AIR`, 28 tier pieces, `TURTLE_HELMET` | Allowed armor |
 
-> `Ghoul.Immunity` is the **defensive** list: someone hitting a ghoul with a diamond sword deals 0. It is separate from `Weapon.Restrictions` (what the ghoul itself may not use).
+> `Ghoul.Immunity` is the **defensive** list: someone hitting a ghoul with a diamond spear deals 0. It is separate from `Weapon.Restrictions` (what the ghoul itself may not use). Because the list is read as tiers, editing one entry affects a whole material.
+
+**The 19 grave mobs**, in the order the file writes them:
+
+```
+zombie family   ZOMBIE, ZOMBIE_VILLAGER, HUSK, DROWNED, ZOMBIFIED_PIGLIN,
+                GIANT, ZOGLIN, ZOMBIE_HORSE, ZOMBIE_NAUTILUS, CAMEL_HUSK
+skeleton family SKELETON, STRAY, BOGGED, PARCHED, WITHER_SKELETON, SKELETON_HORSE
+the rest        PHANTOM, CREEPER, ENDERMAN
+```
+
+> **1.5.1 upgrades exactly the old default.** Six creatures were the default before; because a default is only written when the file is created, an existing server would keep them for ever. On startup, a list that still holds exactly the old six (`ZOMBIE`, `ZOMBIE_VILLAGER`, `DROWNED`, `HUSK`, `ZOMBIFIED_PIGLIN`, `GIANT`) is replaced with the nineteen **and the file is saved**; a list you have edited is left alone and logged. The check is idempotent — the widened list no longer equals the old one.
 
 ---
 
@@ -208,8 +238,8 @@ Material settings are validated at startup: if a key whose name contains `materi
 | `Were.Wolfbane.Trigger` | `BOWL` | Wolfbane trigger |
 | `Were.Wolfbane.Materials` | 4 base flowers ×10 + every other flower ×1 + bowl | Wolfbane recipe |
 | `Were.Wolfbane.Quantities` | positionally matched | Quantity table |
-| `Were.Weapon.Restrictions` | wooden/stone/iron/gold/diamond/copper/netherite swords and tools + bow/stick | Banned at night |
-| `Were.Armor` | nearly every armor piece | Allowed armor |
+| `Were.Weapon.Restrictions` | 44 items (`BOW`, `STICK` + 42 tier weapons) | Banned at night |
+| `Were.Armor` | `AIR`, 28 tier pieces, `TURTLE_HELMET` (30 entries) | Allowed armor |
 
 > If `Were.Wolfbane.Quantities` is shorter than `Materials`, missing entries default to 1 (no exception), but keeping them the same length is safer.
 
@@ -263,9 +293,9 @@ Material settings are validated at startup: if a key whose name contains `materi
 | `WitchHunter.ArrowTypes` | `fire, triple, power, grapple, normal` | Left-click cycle order |
 | `WitchHunter.Hall.Message` | `WitchHunter` | Text a hall sign must contain |
 | `WitchHunter.Armor` | `AIR` + four leather pieces | Leather only |
-| `WitchHunter.Weapon.Restrictions` | 35 items | Banned weapons |
+| `WitchHunter.Weapon.Restrictions` | 42 items (42 tier weapons, no bow) | Banned weapons |
 
-> `WitchHunter.PowerArrow.Cooldown` controls both “how soon you may shoot again” and the period during which arrows are swallowed.
+> `WitchHunter.PowerArrow.Cooldown` is the **power arrow’s own** recovery, and only that arrow’s. Until 1.5.1 it was checked before the arrow type was read, so a single power shot locked fire, triple, grapple and normal for the same fifteen seconds. A refused shot now says how many seconds are left.
 
 ---
 
@@ -280,7 +310,7 @@ Material settings are validated at startup: if a key whose name contains `materi
 | `EnderBorn.Power.Kill` | `50` | Power gained from a creature / stolen from a player |
 | `EnderBorn.Power.EnderPearl` | `100` | Power from right-clicking a pearl |
 | `EnderBorn.Convert.Chance` | `0.1` | **New in 1.5.0**: conversion chance on a player kill |
-| `EnderBorn.Weapon.Restrictions` | 15 items | Diamond/copper/netherite swords and tools |
+| `EnderBorn.Weapon.Restrictions` | 18 items (copper, diamond, netherite × six kinds) | Banned weapons |
 
 > The attack-bonus chance is **hard-coded at 35%** (`ATTACK_BONUS_CHANCE`) and not configurable; the conversion chance is.
 
@@ -299,7 +329,7 @@ Material settings are validated at startup: if a key whose name contains `materi
 | `Angel.Power.Kill.MonsterGain` | `30` | Power from killing a monster |
 | `Angel.Power.Swim.PowerGain` | `50` | Power per 10 s in water |
 
-> The angel has **no** `Power.Start`: it begins at 0. It also has no armor/weapon config tables: the armor limit is hard-coded (“remove gold and diamond”), and the only weapon limit is “no diamond sword on animals”.
+> The angel has **no** `Power.Start`: it begins at 0. It also has no armor/weapon config tables — both limits are hard-coded: `AngelManager.forbiddenArmor` refuses the **golden, diamond and netherite** tiers, and the only weapon limit is “no diamond- or netherite-tier weapon on animals”. Neither is configurable; changing them means changing code.
 
 ---
 
@@ -339,19 +369,22 @@ The enderborn’s conversion chance is a separate key; change `EnderBorn.Convert
 
 Do not set `Ghoul.WaterDamage: 0` — the code still sets health and prints the warning. The cleaner approach is to grant `supernatural.player.preventwaterdamage`, or hand it out per world through a permissions group.
 
-**Ban one weapon for one race**
+**Ban a material for one race**
 
-Add it to the race’s `*.Weapon.Restrictions` list, for example:
+Add a tier to the race’s `*.Weapon.Restrictions` list, for example:
 
 ```yaml
 Demon:
   Weapon:
     Restrictions:
-      - DIAMOND_SWORD
-      - NETHERITE_AXE
+      - DIAMOND
 ```
 
-`none` is only a placeholder, not “ban everything”.
+`DIAMOND` is not a real item, but the tier reader takes the name before the first underscore, so listing it bans the whole diamond tier — and, because diamond and netherite are paired, the netherite tier too. Six kinds each: sword, axe, pickaxe, shovel, hoe, spear. Listing `DIAMOND_SWORD` instead produces **the same twelve items**; the kind is not a way to be more specific.
+
+Single entries still work for things with no tier, such as `BOW` and `STICK`.
+
+`none` is only a placeholder, not “ban everything”. And if you want to ban one sword without its tier, configuration cannot express it — that needs a code change in `MaterialTiers`.
 
 **Raise starting power**
 
@@ -379,3 +412,5 @@ After editing, check these in order:
 5. Is a church registered? `/sn church list` should show something.
 6. Is the banish point set? Banish refuses to cast without one.
 7. Are you reading `[none]` as “all weapons banned”?
+8. Did you mean to ban **one** item? A tiered name bans its whole tier, its paired tier, and all six kinds — twelve items, not one.
+9. Did you name a mob this version does not have? Truce lists log a `WARNING` and skip it instead of crashing, so a missing truce fails quietly in the log rather than loudly at startup.

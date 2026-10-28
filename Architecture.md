@@ -19,6 +19,7 @@ This page is for people reading or changing the code: the stack, the directory l
 | Fake-player network | Netty | `4.1.139.Final`, `test` (the server supplies Netty at runtime) |
 | Integration tests | Maven Failsafe | `3.5.2`, `-Pit` profile, matching `**/*IT.java` |
 | Manual server entry | exec-maven-plugin | `3.5.0`, `TestServer.main` |
+| Release | GitHub Actions | `.github/workflows/release.yml`: a `v*` tag builds, runs unit tests, and publishes; refuses a tag that disagrees with `pom.xml` |
 
 The plugin **bundles no dependencies**: Paper and WorldGuard are `provided`, so the jar contains only the classes compiled from its 51 source files plus `plugin.yml`.
 
@@ -29,8 +30,11 @@ The plugin **bundles no dependencies**: Paper and WorldGuard are `provided`, so 
 ```
 mmSupernaturals/
 ├── pom.xml
-├── README.md
-├── gpl-3.0.txt
+├── README.md / CHANGELOG.md / NOTICE / LICENSE / gpl-3.0.txt
+├── licenses/GNU-FDL-1.3.txt
+├── harness-skins.properties.example      # optional skin override for the hall
+├── .github/workflows/release.yml         # tag → build → unit tests → GitHub Release
+├── tools/check-status.py                 # checks the download pages the project points at
 ├── docs/
 │   └── mmSupernaturals-cover-v3.png
 ├── src/main/
@@ -41,12 +45,13 @@ mmSupernaturals/
 │   │   ├── io/          (5)              # config, player data, whitelist, version
 │   │   ├── listeners/   (6)              # Bukkit event listeners
 │   │   ├── manager/     (11)             # race logic + global manager
-│   │   └── util/        (9)              # geometry, armor, recipes, timer…
+│   │   └── util/        (9)              # geometry, armor, recipes, timer, material tiers…
 │   └── resources/plugin.yml
 └── src/test/
     ├── java/me/matterz/supernaturals/
     │   ├── PluginDescriptorTest.java
     │   ├── SuperNPlayerPowerTest.java
+    │   ├── PowerCostTest.java            # the >= boundary of a power cost
     │   ├── io/SaveFilePowerTest.java
     │   └── it/                           # scenario harness
     │       ├── TestServer.java           # starts/resets a real Paper server
@@ -56,7 +61,8 @@ mmSupernaturals/
     │       ├── harness/                  # test-only companion plugin
     │       │   ├── HarnessPlugin.java    # control channel + /mmp
     │       │   ├── Nms.java              # the only reflection into server internals
-    │       │   ├── Hall.java / HallGuard.java / Skins.java / Shrines.java
+    │       │   ├── Hall.java / HallGuard.java / Shrines.java
+    │       │   └── Skins.java / SkinArt.java / SkinServer.java
     │       └── VampireRaceIT.java / SkinsIT.java
     └── resources/harness/plugin.yml
 ```
@@ -97,7 +103,7 @@ The design is **template method plus service locator**, not dependency injection
 |---|---|---|
 | `SupernaturalsPlugin` | Plugin entry point; registers commands/listeners; owns every manager; WorldGuard queries | `onEnable` performs config, data, timer and bounty initialization |
 | `SuperNPlayer` | Player data bean: `playername`, `superType`, `oldSuperType`, `superPower`, `oldSuperPower`, `truce`, `truceTimer` | `setPower` is the only writer of power and clamps to 0–10000; `scale(x)` applies the power ratio |
-| `SuperNManager` | Global state and shared rules: player list, convert/cure/revert, power changes, jumping, truce, regeneration, target selection, name colours, timer | Almost every cross-race rule lives here |
+| `SuperNManager` | Global state and shared rules: player list, convert/cure/revert, power changes, jumping, truce, regeneration, target selection, name colours, timer | Almost every cross-race rule lives here; `canPay(snplayer, cost)` is the single affordability check (`>=`, not `>`) |
 | `ClassManager` | Abstract base for race managers | Hooks: `damagerEvent` / `victimEvent` / `spellEvent` / `deathEvent` / `killEvent` / `playerInteract` / `armorCheck` / `shootArrow` |
 | `HumanManager` | Human: no abilities; converts on death under the right conditions | `PriestManager` and `HunterManager` extend it |
 | `VampireManager` | Altars, sunlight burning, teleport, jump, drowning, wooden weakness | `standsInSunlight` uses sky light to decide whether there is a roof |
@@ -105,7 +111,7 @@ The design is **template method plus service locator**, not dependency injection
 | `GhoulManager` | Water weakness, weapon immunity, zombie summoning, Unholy Bond | `bonds: ghoul → victim` |
 | `PriestManager` | Church altar, donations, six spells, Guardian Angel | Spells are triggered by `spellEvent` (hitting a player) |
 | `DemonManager` | Fire immunity, lava charging, fireball, cobweb, conversion, snowball cure | `webMap` tracks its own cobwebs and is cleared on shutdown |
-| `HunterManager` | Bounties, arrow switching, four special arrows, grapple, hall door | `arrowMap` records each arrow’s type |
+| `HunterManager` | Bounties, arrow switching, four special arrows, grapple, hall door | `arrowMap` records each arrow’s type; `grappleOwners` maps a player to the **token of the pull that owns him**, and `grappleSpent` records what each shot actually cost |
 | `AngelManager` | Healing, purification, jump, animal summoning, water charging | Summoning has a whole “find ground to stand on” routine |
 | `EnderBornManager` | Pearl teleport toggle, chance-based attack bonus, pearl guard, death counter | `deathTimesMap` is in memory only |
 | `SNConfigHandler` | Reads/saves `config.yml`; parses strings into `Material` / `EntityType` | Writes all defaults on first start; warns about invalid material names at startup |
@@ -114,11 +120,11 @@ The design is **template method plus service locator**, not dependency injection
 | `SNWhitelistHandler` | Sign-up list in `whitelistYaml.yml` | Only meaningful when `EnableJoinCommand` is on |
 | `SNVersionHandler` | Reads/writes the `VERSION` file | Used by the config version check |
 | `Recipes` | Material → quantity recipe model | `playerHasEnough` / `removeFromPlayer` / `getRecipeLine` |
-| `MaterialTiers` | Resolves a material’s tier and kind so a rule about one member covers the whole tier | Backs the default weapon/armor restriction lists |
+| `MaterialTiers` | Resolves a material’s **tier** and **kind** so a rule about one member covers the whole tier | `completeWeapons` widens a ban to every kind of the tier; `completeArmour` only pairs diamond↔netherite; `tiersOf` turns the ghoul’s immunity list into tier names |
 | `GeometryUtil` | Enumerates and counts blocks in a sphere/cube | Altars use `countNearby` |
 | `Armor` | Estimates damage reduction from armor durability | Used by Unholy Bond and Guardian Angel |
 | `SNTaskTimer` | The per-tick global clock | Calls `advanceClock()` first, then schedules `advanceTime` per online player |
-| `ArrowUtil` | Per-tick grapple pull | Stops within 3 blocks or on timeout, and clears fall distance |
+| `ArrowUtil` | Per-tick grapple pull, one block per tick | A `Runnable` that re-schedules itself **one tick later** (delay 0 would run the whole chain inside one tick); carries its own token and spent power, stands down if a later pull owns the player, and asks `HunterManager.refundGrapple` when it moved nobody |
 
 ---
 
@@ -163,6 +169,18 @@ The design is **template method plus service locator**, not dependency injection
 ```
 
 > `spellEvent` only fires for “player hits player”; hitting a mob does not cast a spell.
+
+### Where the material-tier layer is called
+
+`MaterialTiers` is consulted at three points, and nowhere else:
+
+| Caller | Question |
+|---|---|
+| `SNConfigHandler.loadValues` | Widen each `*.Weapon.Restrictions` and pair the tier of each `*.Armor` list, once per load |
+| `GhoulManager.victimEvent` | Is this a tool or weapon of an immune tier? (tier + kind, so a diamond block is not judged) |
+| `AngelManager.damagerEvent` / `forbiddenArmor` | Is this a paired weapon (diamond/netherite, any kind)? Is this armour of the golden/diamond/netherite tier? |
+
+The defaults themselves are generated from the same class (`weaponNames(...)` / `armourNames(...)` in `SNConfigHandler`), which is why a default can no longer be half a tier.
 
 ### Death (`SNEntityMonitor.onEntityDeath`, priority `MONITOR`)
 
@@ -220,7 +238,7 @@ Every 20 ticks (1 second):
 
 | File | Format | Written when | Contents |
 |---|---|---|---|
-| `config.yml` | Bukkit YAML | First start; `/sn save`; church add/remove, banish point set | Every tunable setting |
+| `config.yml` | Bukkit YAML | First start; `/sn save`; church add/remove, banish point set; the one-time 1.5.1 ghoul-truce widening | Every tunable setting |
 | `data.yml` | SnakeYAML list with `!player` tags | Convert/cure/revert, truce countdown change, `/sn save`, shutdown | Each player’s race, old race, power, truce state |
 | `storage.dat` | Java serialization | **Shutdown only** | Vampire teleport points, guardian angel map, hunter applications |
 | `whitelistYaml.yml` | Bukkit YAML | Manual/external save only | `WhitelistedPlayers` |
@@ -283,7 +301,9 @@ Actor (spawn / give / perm / tp / interact / block / count / quit)
 | `Arena` | Test-site coordinates and block commands (vampire altar at 8,8; cure altar at 24,8) |
 | `Shrines` | Single source of altar shapes: obsidian base + gold block / glowstone base + lapis / quartz base + diamond block |
 | `Hall` / `HallGuard` | The manual server’s visual hall: one world per race, one room per step, signs as actions; `HallGuard` prevents damage and cleans up |
-| `Skins` | Real skin textures frozen into the source (base64 + signature) so stand-ins wear the right race |
+| `Skins` | Decides what each stand-in wears: the drawn skin by default, or a texture named in `harness-skins.properties` |
+| `SkinArt` | Draws the stand-ins’ skins at run time — 64×64, two flat colours and a trim stripe per race, painted rectangle by rectangle, so the harness owns its artwork |
+| `SkinServer` | Loopback HTTP server that serves those PNGs on a port picked at startup; the client is what fetches a skin, so it has to be reachable over HTTP |
 
 ### Control protocol (internal, not stable)
 

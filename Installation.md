@@ -20,9 +20,9 @@ No database, network service, or other hard dependency is required.
 
 ## 2. Installing a release
 
-1. Download `mmSupernaturals-1.5.0.jar` from [Releases](https://github.com/VampireAchao/mmSupernaturals/releases).
+1. Download `mmSupernaturals-1.5.1.jar` from [Releases](https://github.com/VampireAchao/mmSupernaturals/releases).
 2. Place it in the server’s `plugins/` directory.
-3. Start the server. A line like `mmSupernaturals version 1.5.0 enabled.` means it loaded.
+3. Start the server. A line like `mmSupernaturals version 1.5.1 enabled.` means it loaded.
 4. On first start, the plugin creates the following under `plugins/mmSupernaturals/`:
 
 ```
@@ -86,6 +86,17 @@ mvn -Pit package
 
 > If a rebuilt jar still behaves like the old code, check its timestamp first. `maven-jar-plugin` decides whether to rebuild from timestamps in the output directory; deleting the old jar before packaging is the reliable fix.
 
+### Cutting a release
+
+A release is a tag. Set `<version>` in `pom.xml`, commit, then push a matching tag:
+
+```bash
+# pom.xml: <version>1.5.1</version>
+git tag v1.5.1 && git push origin v1.5.1
+```
+
+`.github/workflows/release.yml` builds the jar, runs the unit tests, refuses a tag that disagrees with `pom.xml`, and publishes a GitHub Release with notes generated from the commits since the last tag. The scenario tests stay a local step, because they need a server.
+
 ---
 
 ## 5. Tests
@@ -101,6 +112,7 @@ These include:
 - `PluginDescriptorTest`: the main class exists, `api-version` is declared, and the `sn` command is registered.
 - `SuperNPlayerPowerTest`: power bounds and `NaN` handling.
 - `SaveFilePowerTest`: hand-edited `power` / `superPower` values are clamped back to 0–10000.
+- `PowerCostTest`: the boundary of a power cost — 5,000 pays for 5,000, 4,999.99 does not, a cost of 0 is always payable, and `null` is never payable.
 
 ### Scenario tests (integration)
 
@@ -136,6 +148,8 @@ The test server generates **real terrain** by default; add `-Dit.flat=true` for 
 
 The manual server also builds a **test hall**: eight boards on the lobby wall, one per race. Right-click a board to enter that race’s own world. Each room is one step of the flow; the boards are the actions (right-click), and the guide NPC can be right-clicked repeatedly for the long explanation.
 
+The stand-ins in the hall wear skins **this project draws for them**: two flat colours and a trim stripe per race, painted at run time by `SkinArt` and served from a loopback HTTP port, so nothing in the harness borrows somebody else’s artwork. To use different faces, copy `harness-skins.properties.example` to `harness-skins.properties` (git-ignored) and point it at a texture you made and host. Models are not set there — slim or classic is part of the texture’s own metadata.
+
 Useful switches:
 
 | Property | Effect |
@@ -166,9 +180,17 @@ mvn verify -Pit -DargLine="-Dit.gamePort=25572 -Dit.controlPort=25573"
 
 Things to know about configuration upgrades:
 
-- **Defaults are written only when `config.yml` does not exist.** An existing file is never extended or migrated.
-- A key added in a new version is read from its **built-in default** when it is missing from an old file (for example, `EnderBorn.Convert.Chance` defaults to 0.1 in 1.5.0). To make new keys appear in the file, delete `config.yml`, let it regenerate, then reapply your custom values.
+- **Defaults are written only when `config.yml` does not exist.** An existing file is never extended or migrated, with one deliberate exception (below).
+- **1.5.1 moves the ghoul truce, once.** The default for `Ghoul.Truce.Creatures` grew from 6 to 19 creatures, and a default is only written when the file is created — so a server that has had a `config.yml` since before the change would keep the six-mob list for ever. On startup, if that list still holds **exactly** the old six names (`ZOMBIE`, `ZOMBIE_VILLAGER`, `DROWNED`, `HUSK`, `ZOMBIFIED_PIGLIN`, `GIANT`), the plugin replaces it with the nineteen and saves the file, logging:
+
+  ```text
+  Ghoul.Truce.Creatures was still the old six-mob default; it now names 19 grave mobs. Edit config.yml to taste.
+  ```
+
+  A list you have edited is left alone and logged instead (`Ghoul.Truce.Creatures is a list of its own (N entries) - leaving it as it is.`). The upgrade is idempotent because the widened list no longer equals the old one.
+- A key added in a new version is read from its **built-in default** when it is missing from an old file (for example, `EnderBorn.Convert.Chance` defaults to 0.1 since 1.5.0). To make new keys appear in the file, delete `config.yml`, let it regenerate, then reapply your custom values.
 - Since 1.5.0, `data.yml` clamps power read from disk back to 0–10000 and logs a `WARNING` whenever it had to correct a value.
+- **1.5.1 changes no keys.** The set is identical to 1.5.0 (172 keys), `plugin.yml` is untouched, and `data.yml` is read and written the same way. What changed is how the *contents* of material lists are read — see **[Configuration](Configuration)** §2.
 
 ---
 

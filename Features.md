@@ -2,7 +2,7 @@
 
 This page first explains three concepts that run through the whole plugin, then gives the complete ability tables for the nine identities, and finally covers the systems they share.
 
-> Every number below is the **default in the `config.yml` written on the first 1.5.0 start**. Key names are included so you can look them up directly in **[Configuration](Configuration)**.
+> Every number below is the **default in the `config.yml` written on the first 1.5.1 start**. Key names are included so you can look them up directly in **[Configuration](Configuration)**.
 
 ---
 
@@ -33,6 +33,7 @@ That line decides a lot of rules:
 ### Power
 
 - The range is **0 – 10,000**, enforced by `SuperNPlayer.setPower()`; hand-edited saves are clamped too (since 1.5.0).
+- **A cost exactly equal to your power can be paid.** Since 1.5.1 every affordability check goes through `SuperNManager.canPay`, which asks `power >= cost`. Before that, each ability asked `power > cost`, so a bar of exactly 5,000 could not buy a 5,000-power ability — the one number it could not pay was its own. Abilities that do not use `canPay` still compare for themselves; see **[FAQ](FAQ)** if an ability refuses at an exact amount.
 - Everything that scales with power uses the same formula:
 
 ```
@@ -68,8 +69,8 @@ A conversion resets the truce, updates the name colour, refreshes bounties, and 
 | Priest | 10,000 | Suppressing the supernatural, healing, exorcism, guardian angel | Cannot wear any armor |
 | Demon | 10,000 | Fire, fireballs, crowd control, Nether adaptation | Loses power outside the Nether unless standing in fire/lava; cannot wear armor |
 | WitchHunter | 10,000 | Archery, bounties, anti-supernatural | Leather only; nearly all melee weapons banned |
-| EnderBorn | **0** | Ender-pearl economy, power theft, short teleports | Diamond/copper/netherite tools and swords banned; human again after 5 deaths |
-| Angel | **0** | Healing, purification, summoning animals, no fall damage, water charging | Gold/diamond armor is removed; cannot use a diamond sword on animals |
+| EnderBorn | **0** | Ender-pearl economy, power theft, short teleports | Every copper/diamond/netherite weapon and tool banned (18 items); human again after 5 deaths |
+| Angel | **0** | Healing, purification, summoning animals, no fall damage, water charging | Gold/diamond/netherite armor is removed; cannot use a diamond- or netherite-tier weapon on animals |
 
 > EnderBorn and Angel call `convert` without a starting power, so they begin at **0** and have to earn it.
 
@@ -113,8 +114,8 @@ When a human kills a supernatural, `SNEntityMonitor` records the victim’s `sup
 **Passive**
 
 - **Immune to fall damage.**
-- **Drowning**: with power > 90, spends 90 and cancels the damage; otherwise the damage lands.
-- **Wooden weakness**: a melee hit from an item in `Material.Wooden` (wooden sword/axe/shovel/pickaxe/hoe, stick) deals **+150%**. `BOW` is in that list too, but projectile damage returns early, so **arrows do not trigger the weakness**.
+- **Drowning**: with at least 90 power, spends 90 and cancels the damage; otherwise the damage lands.
+- **Wooden weakness**: a melee hit from an item in Bukkit’s `Material.Wooden` tag — the wooden tier’s sword, axe, pickaxe, shovel and hoe (and its spear, where the game has one) — deals **+150%**. `STICK` and `BOW` are in that tag too, but projectile damage returns early, so **arrows do not trigger the weakness**.
 - **Other melee reduction**: non-wooden melee damage from players is reduced by **20%** at full power (`Vampire.DamageFactor.DefenseBonus: 0.8`).
 - **Passive growth**: +45 power every 3 seconds (`Time.PowerGained: 15` per second).
 - **Regeneration**: 1 HP every 3 seconds, costing 60 power; no regeneration at 60 power or below.
@@ -177,7 +178,7 @@ Bread does nothing (the plugin says werewolves gain no power from bread). **By d
 
 **Restrictions**
 
-- Weapons are banned at night (`Were.Weapon.Restrictions`: wooden/stone/iron/gold/diamond/copper/netherite swords and tools, plus bow and stick).
+- Weapons are banned at night (`Were.Weapon.Restrictions`: **44 entries** — bow, stick, and the swords, axes, pickaxes, shovels, hoes and spears of the wooden, stone, iron, golden, copper, diamond and netherite tiers).
 - By day weapons are allowed, but there is no attack bonus either.
 
 **Gains and costs**
@@ -195,8 +196,8 @@ Bread does nothing (the plugin says werewolves gain no power from bread). **By d
 **Passive**
 
 - **Immune to fall damage.**
-- **Water weakness**: standing in water deals **−4 HP per second** and prints a message that ghouls are dissolving and must get out. A boat or `supernatural.player.preventwaterdamage` prevents it.
-- **Weapon immunity**: a hit from a diamond or netherite sword deals zero damage (`Ghoul.Immunity`).
+- **Water weakness**: standing in water deals **−4 HP per second**. A boat or `supernatural.player.preventwaterdamage` prevents it. The “Ghouls disintegrate in water! Get Out Quick!” line is said **at most once every 5 seconds** (since 1.5.1); the damage still ticks every second. Leaving the water re-arms the warning.
+- **Weapon immunity**: a hit from **any diamond- or netherite-tier tool or weapon** — sword, axe, pickaxe, shovel, hoe or spear — deals zero damage, and the attacker is told `Ghouls are immune to that material!`. The list behind `Ghoul.Immunity` is read as **materials**, not as items (since 1.5.1): naming a diamond thing means diamond, in every kind, plus the netherite that stands in for it. A diamond block or a piece of diamond armour is not judged — the rule is about what is swung.
 - **Melee reduction**: incoming player melee damage is reduced by **35%** at full power.
 - **Attack bonus**: `Ghoul.DamageFactor.AttackBonus: 2` → **+200%** at full power.
 - **Regeneration**: 1 HP every 10 seconds; **no regeneration while it is raining and the ghoul is exposed**.
@@ -208,12 +209,12 @@ Bread does nothing (the plugin says werewolves gain no power from bread). **By d
 | Left-click · porkchop | Summon a zombie (the area must allow spawning) | 1,000 |
 | Left-click · bone | Form an Unholy Bond with a supernatural player | 50 |
 
-**Unholy Bond**: while the bond is active, damage to the bonded player is **halved**, and part of it is transferred to the ghoul; each transfer costs the ghoul another 50 power. Conditions: the ghoul is online, alive, in the same world, within 10 blocks, and has more than 50 power.
+**Unholy Bond**: while the bond is active, damage to the bonded player is **halved**, and part of it is transferred to the ghoul; each transfer costs the ghoul another 50 power. Conditions: the ghoul is online, alive, in the same world, within 10 blocks, and has at least 50 power.
 
 **Restrictions**
 
-- 37 weapons banned: bow, stick, and every wooden/stone/iron/gold/diamond/copper/netherite sword and tool.
-- **Truce**: at peace with 6 undead types — zombie, zombie villager, drowned, husk, zombified piglin, giant.
+- **44 weapons banned**: bow, stick, and the sword, axe, pickaxe, shovel, hoe and spear of the wooden, stone, iron, golden, copper, diamond and netherite tiers.
+- **Truce**: at peace with **19 grave mobs** — the zombie family (zombie, zombie villager, husk, drowned, zombified piglin, giant, zoglin, zombie horse, zombie nautilus, camel husk), the skeleton family (skeleton, stray, bogged, parched, wither skeleton, skeleton horse), the phantom, the creeper and the enderman. Both families are complete on purpose: a grave that knows a zombie and not a husk is a rule with holes in it.
 
 **Gains and costs**
 
@@ -331,13 +332,29 @@ fire → triple → power → grapple → normal → …
 |---|---|---:|
 | Fire | Sets the target on fire for 100 ticks; ignites burnable blocks it hits | 100 |
 | Triple | Fires 3 arrows (4 ticks apart) | 100 |
-| Power | **×3 damage** (`+200%`); cannot be used again for 15 seconds | 1,000 |
+| Power | **×3 damage** (`+200%`); only this arrow enters the 15-second recovery | 1,000 |
 | Grapple | Pulls the player toward the hit point | 500 |
 | Normal | A vanilla arrow | 0 |
 
 > Special arrows are refused outside PvP areas with a message. Since 1.5.0, having no arrows also prints a clear message.
 
-**Restrictions**: 35 weapons banned (wooden/stone/iron/gold/diamond/copper/netherite swords and tools; **the bow is not on the list**).
+**The power arrow’s recovery is its own.** Until 1.5.1 the cooldown was checked before the arrow type was read, so one power shot locked **all five** arrows for fifteen seconds. Now only `power` is refused (`You are still recovering from Power Shot (7s). Switch arrow type to shoot something else.`); fire, triple, grapple and normal fire normally.
+
+**What the grapple does now.** Until 1.5.1 the grapple set the player’s velocity, which the server discards the moment the client reports a position — so the shot cost 500 power and moved nobody. Since 1.5.1 it is a **teleport of one block per tick** toward the hit point, with the yaw and pitch carried across, ending 3 blocks short, and fall distance pinned to zero until the player is on the ground (or for 3 seconds). What it will **not** do is charge for a ride it did not give:
+
+| Situation | Result |
+|---|---|
+| The arrow never left the block it was fired into | Checked two ticks after the shot; the power is returned and the arrow removed |
+| What it hit is under 3 blocks away | Returned, with the distance in the message |
+| The pull runs out of time | Returned |
+| The move is refused (region plugin, world border) | Returned |
+| The player and the target are in different worlds | Returned |
+| A later shot takes the pull over | The older pull stands down; the newer one moves the player |
+| This world is not one the ability works in (`MultiWorld` + no permission) | Returned |
+
+The refund is what was **actually charged**, not what the setting says — an operator with `supernatural.admin.infinitepower` is charged nothing, and gets nothing back.
+
+**Restrictions**: **42 weapons banned** — the sword, axe, pickaxe, shovel, hoe and spear of all seven tiers; **the bow is not on the list**.
 
 **Gains and costs**
 
@@ -358,8 +375,8 @@ fire → triple → power → grapple → normal → …
 
 - **Immune to fall damage.**
 - **Water charging**: +50 power every 10 seconds.
-- **Cannot use a diamond sword on animals** (the hit is cancelled with a message).
-- **Armor restriction**: gold and diamond armor pieces are removed and dropped.
+- **Cannot use a diamond- or netherite-tier weapon on animals**: any of the twelve (sword, axe, pickaxe, shovel, hoe, spear × diamond, netherite) cancels the hit with `Angels cannot use diamond or netherite weapons on animals!`. Before 1.5.1 this rule read the victim off the event and cast it to `Player`, so it threw a `ClassCastException` on exactly the animals it was written for and refused nothing; it also only knew the diamond **sword**.
+- **Armor restriction**: gold, diamond and **netherite** pieces are removed and dropped, in all four slots. Netherite was missing before 1.5.1, so upgrading a diamond chestplate was a way round the rule.
 
 **Active**
 
@@ -393,7 +410,7 @@ fire → triple → power → grapple → normal → …
 **Passive**
 
 - **Attack bonus**: a 35% chance to add **+30%** at full power.
-- **Pearl guard**: holding an ender pearl with more than 500 power reduces incoming damage by **50%**, costing 500 power each time.
+- **Pearl guard**: carrying an ender pearl **in either hand** (main or off hand, since 1.5.1) with at least 500 power reduces incoming damage by **50%**, costing 500 power each time. Requiring it in the swinging hand made the guard unusable while holding a sword, which is how a player actually carries one.
 
 **Active**
 
@@ -403,7 +420,7 @@ fire → triple → power → grapple → normal → …
 | Right-click · ender pearl (toggle **on**) | Normal vanilla teleport |
 | Right-click · ender pearl (toggle **off**) | The pearl is consumed and converted into **+100 power** |
 
-**Restrictions**: diamond/copper/netherite tools and swords are banned (15 items); no armor restriction.
+**Restrictions**: **18 weapons banned** — the copper, diamond and netherite sword, axe, pickaxe, shovel, hoe and spear; no armor restriction.
 
 **Gains and costs**: kill a creature +50; kill a player and **steal 50** from them (they lose 50), with a 10% chance to convert them; death −300.
 
@@ -433,10 +450,12 @@ Every “per second” or “every few seconds” effect is driven by the same 1
 | Race | At peace with | Config |
 |---|---|---|
 | Vampire | 41 hostile mobs (creeper, skeleton, zombie, enderman, spider, wither, warden, ghast, phantom, ender dragon, …) | `Vampire.Truce.Creatures` |
-| Ghoul | 6 undead types | `Ghoul.Truce.Creatures` |
+| Ghoul | 19 grave mobs (both the zombie and skeleton families, phantom, creeper, enderman) | `Ghoul.Truce.Creatures` |
 | Werewolf | Wolves | `Were.WolfTruce` |
 
 During a truce those mobs **do not target you**, and damage already on its way is refused. A vampire or ghoul that attacks a truce mob breaks the truce; it recovers after `BreakTime` (default 120,000 ms = 120 seconds), and recovery clears any mob currently targeting you.
+
+> Both truce lists are rebuilt from the file on every load, so `/sn reload config` cannot double them. A name that does not resolve — a typo, or a mob this version does not have — costs one `WARNING` line and is skipped, instead of aborting startup the way `valueOf` used to. A name that is not a living entity is refused the same way: a truce with an arrow is not a truce.
 
 > The werewolf’s wolf truce is only a switch (`Were.WolfTruce`). It has no break timer and does not participate in the `truce` countdown above.
 
@@ -452,6 +471,31 @@ During a truce those mobs **do not target you**, and damage already on its way i
 - **Armor**: checked every second. A piece not on the race’s allowed list is removed, dropped at the player’s feet, and a message explains that the race cannot wear it.
 - **Weapons**: checked on hit. A banned weapon sets that hit’s damage to zero and prints a message.
 - Three races default to `[none]`: `none` is not a valid material and resolves to `null`, so `contains()` is always false — **there is effectively no restriction**. That is the real default behaviour; do not read it as “all weapons banned”.
+
+### How a material rule is read (since 1.5.1)
+
+Every rule about a material’s quality — what a race may not swing, what cannot hurt it, what an angel may not wear — is a rule about a **tier**, not about a sword. Hand-written item lists drifted the two ways such lists always do: a tier that arrived later was only half added, and a kind the game added was in no list at all. The result was a ghoul that shrugged off a diamond sword and was cut by the netherite one, and by a diamond spear.
+
+`MaterialTiers` now answers those questions once:
+
+| Concept | Rule |
+|---|---|
+| Tier | the name up to the first underscore (`DIAMOND_SPEAR` → `DIAMOND`) |
+| Kind | the name after the last underscore (`DIAMOND_SPEAR` → `SPEAR`) |
+| Weapon kinds | `SWORD`, `AXE`, `PICKAXE`, `SHOVEL`, `HOE`, `SPEAR` |
+| Armour kinds | `HELMET`, `CHESTPLATE`, `LEGGINGS`, `BOOTS` |
+| Paired tiers | `DIAMOND` and `NETHERITE` stand in for each other, in both directions |
+
+How each list shape is read:
+
+- **Weapon-ban lists are widened.** A list that names one diamond item means the diamond tier **and** the netherite that stands in for it, in **all six kinds**. This is right because the list says what a race may *not* hold: every item it grows by is an item the rule already meant to cover. It also repairs an old `config.yml` without touching it.
+- **Armour lists are not widened by kind.** They say what a race *may* wear, and everything else is taken off, so inventing a kind would hand out a slot the server never handed out. Only the tier is paired: a list that allows a diamond chestplate allows the netherite one, and nothing else.
+- **The ghoul’s immunity list is read as tiers.** `Ghoul.Immunity` is a set of tier names (`DIAMOND`, `NETHERITE`), asked through `isToolOrWeaponOfTier`, so the kind of the thing cannot be changed to get round it.
+- **Nothing here decides what may be held, picked up or crafted.** Every tool and weapon stays obtainable; a race’s list only decides whether the swing lands.
+
+Practical consequence: the counts on this page are the defaults this build writes, computed from the game rather than typed by hand — 42 weapons and tools across seven tiers, 28 armour pieces across seven tiers. If a future version adds a kind, the same code covers it and the item is covered by every list that names its tier; if you rely on a specific material, re-read your list after a version change.
+
+> 1.5.1 is a fix release whose own notes warn that “a few items may now be accepted or refused where the old lists and the rules disagreed”. If a player reports a weapon that suddenly does or does not land, this section is the explanation.
 
 ### Multi-world
 
