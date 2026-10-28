@@ -20,7 +20,7 @@ This page is for people reading or changing the code: the stack, the directory l
 | Integration tests | Maven Failsafe | `3.5.2`, `-Pit` profile, matching `**/*IT.java` |
 | Manual server entry | exec-maven-plugin | `3.5.0`, `TestServer.main` |
 
-The plugin **bundles no dependencies**: Paper and WorldGuard are `provided`, so the jar contains only the classes compiled from its 50 source files plus `plugin.yml`.
+The plugin **bundles no dependencies**: Paper and WorldGuard are `provided`, so the jar contains only the classes compiled from its 51 source files plus `plugin.yml`.
 
 ---
 
@@ -41,7 +41,7 @@ mmSupernaturals/
 │   │   ├── io/          (5)              # config, player data, whitelist, version
 │   │   ├── listeners/   (6)              # Bukkit event listeners
 │   │   ├── manager/     (11)             # race logic + global manager
-│   │   └── util/        (8)              # geometry, armor, recipes, timer…
+│   │   └── util/        (9)              # geometry, armor, recipes, timer…
 │   └── resources/plugin.yml
 └── src/test/
     ├── java/me/matterz/supernaturals/
@@ -114,6 +114,7 @@ The design is **template method plus service locator**, not dependency injection
 | `SNWhitelistHandler` | Sign-up list in `whitelistYaml.yml` | Only meaningful when `EnableJoinCommand` is on |
 | `SNVersionHandler` | Reads/writes the `VERSION` file | Used by the config version check |
 | `Recipes` | Material → quantity recipe model | `playerHasEnough` / `removeFromPlayer` / `getRecipeLine` |
+| `MaterialTiers` | Resolves a material’s tier and kind so a rule about one member covers the whole tier | Backs the default weapon/armor restriction lists |
 | `GeometryUtil` | Enumerates and counts blocks in a sphere/cube | Altars use `countNearby` |
 | `Armor` | Estimates damage reduction from armor durability | Used by Unholy Bond and Guardian Angel |
 | `SNTaskTimer` | The per-tick global clock | Calls `advanceClock()` first, then schedules `advanceTime` per online player |
